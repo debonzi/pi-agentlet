@@ -26,7 +26,7 @@ export function wrapTextWithAnsi(text, width) {
   });
 }
 export async function runChild(_invocation, _task, signal, activity) {
-  activity("read fixture.ts");
+  activity("read");
   return await new Promise(resolve => {
     const done = result => { clearTimeout(timer); signal.removeEventListener("abort", abort); resolve(result); };
     const abort = () => done({ state: "cancelled", diagnostic: "Cancelled." });

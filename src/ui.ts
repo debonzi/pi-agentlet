@@ -59,7 +59,7 @@ export function callView(tasks: Partial<Task>[] | undefined, theme: Theme): Comp
     render(width) {
       if (width <= 0) return [];
       return [theme.fg("toolTitle", `subagents · ${tasks?.length ?? "…"} tasks`),
-        ...(tasks ?? []).map(t => theme.fg("muted", oneLine(t?.title ?? "…", 120)))].map(line => truncateToWidth(line, width));
+        ...(tasks ?? []).map(t => theme.fg("muted", oneLine(t?.title ?? "…", LIMITS.titleChars)))].map(line => truncateToWidth(line, width));
     },
   };
 }
@@ -75,7 +75,7 @@ export function resultView(details: Details | undefined, fallback: string, expan
         const lines: string[] = [];
         if (expanded) {
           for (const [i, task] of details.tasks.entries()) {
-            lines.push(theme.fg("muted", `Task ${i + 1} · ${oneLine(task.title, 120)}`));
+            lines.push(theme.fg("muted", `Task ${i + 1} · ${oneLine(task.title, LIMITS.titleChars)}`));
             const content = [tasks?.[i]?.task, tasks?.[i]?.output && `Expected output: ${tasks[i]!.output}`]
               .filter((s): s is string => typeof s === "string");
             for (const text of content) lines.push(...wrapTextWithAnsi(safeText(text), width).map(line => theme.fg("toolOutput", line)));
@@ -91,8 +91,8 @@ export function resultView(details: Details | undefined, fallback: string, expan
           for (const task of details.tasks) {
             const elapsed = task.startedAt === undefined ? "" : ` ${Math.max(0, Math.round(((task.endedAt ?? Date.now()) - task.startedAt) / 1000))}s`;
             const icon = task.state === "running" ? runningIcon ?? icons.running : icons[task.state];
-            lines.push(theme.fg(color(task), `→ ${icon} ${task.id} ${oneLine(task.title, 120)} — ${task.state}${elapsed}`));
-            lines.push(theme.fg("dim", task.activity ? `   ${oneLine(task.activity, 160)}` : " "));
+            lines.push(theme.fg(color(task), `→ ${icon} ${task.id} ${oneLine(task.title, LIMITS.titleChars)} — ${task.state}${elapsed}`));
+            lines.push(theme.fg("dim", task.activity ? `   ${oneLine(task.activity, LIMITS.activityChars)}` : " "));
           }
         } else {
           const startedAt = details.tasks.reduce<number | undefined>((first, task) =>
@@ -105,7 +105,7 @@ export function resultView(details: Details | undefined, fallback: string, expan
       const lines = [theme.fg("muted", `subagents · ${terminal}/${details.tasks.length} finished`)];
       for (const [i, task] of details.tasks.entries()) {
         const elapsed = task.startedAt ? ` ${Math.max(0, Math.round(((task.endedAt ?? Date.now()) - task.startedAt) / 1000))}s` : "";
-        lines.push(theme.fg(color(task), `${icons[task.state]} ${task.id} ${oneLine(task.title, 120)} — ${task.state}${elapsed}`));
+        lines.push(theme.fg(color(task), `${icons[task.state]} ${task.id} ${oneLine(task.title, LIMITS.titleChars)} — ${task.state}${elapsed}`));
         if (task.state === "completed" && task.answer && !expanded) lines.push(theme.fg("muted", `  ${oneLine(task.answer, 120)}`));
         if (expanded) {
           const content = [tasks?.[i]?.task, tasks?.[i]?.output && `Expected output: ${tasks[i]!.output}`,

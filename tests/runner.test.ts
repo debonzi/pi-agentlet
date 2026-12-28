@@ -9,8 +9,10 @@ import type { Expectation } from "../src/types.ts";
 const limits = { timeoutMs: 5000, graceMs: 60, recordBytes: 1024 * 1024 };
 const run = (mode: string) => runChild(fixture(mode), task, new AbortController().signal, () => {}, limits);
 
-test("real fixture process extracts all final text blocks, excluding transcript and thinking", async () => {
-  const result = await run("success");
+test("fixture exposes only tool names in progress and final text blocks in the answer", async () => {
+  const activity: string[] = [];
+  const result = await runChild(fixture("success"), task, new AbortController().signal, text => activity.push(text), limits);
+  assert.deepEqual(activity, ["starting pi", "read"]);
   assert.equal(result.state, "completed");
   assert.equal(result.answer, "Final café 😀\nSecond text block");
   assert.equal(result.usage?.totalTokens, 12);
@@ -72,7 +74,7 @@ test("cancellation kills detached tool descendants as well as the pi process", a
   const controller = new AbortController();
   let pid: number | undefined;
   const work = runChild(fixture("tree"), task, controller.signal, activity => {
-    if (activity.startsWith("descendant ")) pid = Number(activity.split(" ")[1]);
+    if (activity.startsWith("descendant_")) pid = Number(activity.split("_")[1]);
   }, limits);
   await eventually(() => pid !== undefined);
   await wait(50); controller.abort();

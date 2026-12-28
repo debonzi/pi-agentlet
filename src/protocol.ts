@@ -86,8 +86,7 @@ export class Transcript {
     if (event.type === "tool_execution_start") {
       this.answer = undefined;
       const name = typeof event.toolName === "string" ? event.toolName : "tool";
-      const path = typeof event.args?.path === "string" ? ` ${event.args.path}` : "";
-      this.activity(oneLine(name + path, LIMITS.activityChars));
+      this.activity(oneLine(name, LIMITS.activityChars));
     }
     if (event.type === "message_end") {
       const message = object(event.message);

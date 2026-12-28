@@ -10,6 +10,5 @@ export const LIMITS = Object.freeze({
   animationMs: 80,
   answerBytes: 8 * 1024,
   recordBytes: 16 * 1024 * 1024,
-  diagnosticChars: 400,
   activityChars: 160,
 });

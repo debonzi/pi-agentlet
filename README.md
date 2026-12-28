@@ -28,7 +28,7 @@ It is a good fit for independent code reviews, test-coverage checks, and focused
 - **Node.js 24+** and **Linux**.
 - A working pi model/provider configuration.
 
-**Latest integration-tested pi release: 1.12.0.** Exact releases 1.10.0 and 1.12.0 passed offline headless and isolated regular/fullscreen PTY checks on both shipped CLI layouts. Earlier checks on 1.5.2 and 1.6.0 were not rerun. Newer stable releases can run without a version ceiling, but compatibility with untested releases is not guaranteed. Build metadata is accepted; prereleases are not. Select a physical model; virtual models and their routing state are not supported. Native binary installations are not integration-tested. See [compatibility notes](docs/compatibility.md) for evidence and limitations.
+**Latest integration-tested pi release: 1.12.0.** Newer stable releases are allowed but not guaranteed to work. Select a physical model; virtual models are unsupported. See [tested releases and limitations](docs/compatibility.md).
 
 ### From GitHub
 
@@ -36,7 +36,7 @@ It is a good fit for independent code reviews, test-coverage checks, and focused
 pi install git:github.com/debonzi/pi-agentlet
 ```
 
-Start a new pi session after installation. The tool is named **`subagents`**, not `agentlet`; you do not need to configure an agent registry or choose a separate model.
+Start a new pi session after installation. The tool is named **`subagents`**. No agent registry or separate model configuration is needed.
 
 Installation is user-wide by default. To install only for the current project:
 
@@ -88,7 +88,7 @@ Each child has a **20-minute execution timeout** by default. Ask the main agent 
 
 1. Pi sends self-contained tasks to `subagents`.
 2. Each child opens a fresh pi session in the same working directory. Up to five run at once; additional tasks wait in a queue.
-3. While work is running, the tool block ends with a stable tail showing each task's animated state, elapsed time, and recent activity. Expansion additionally shows the static task instructions above it. Small terminals automatically use a one-line aggregate summary instead. The main agent waits, but the interface stays responsive.
+3. The tool block shows each task's state, elapsed time and most recent tool name, without tool arguments. Expand it to see the task instructions. Short terminals use a one-line summary. The main agent waits, but the interface stays responsive.
 4. The main agent receives final answers in the original task order, then continues your conversation. One child's failure does not discard the others' results.
 
 Use pi's normal tool expansion to inspect the task instructions, final answers, and reported usage. **Escape** cancels the call's running and queued tasks. Closing or reloading the session also cancels and cleans up its children.
@@ -144,7 +144,7 @@ For one task, use the same array with one element. There are no per-task model, 
 
 A timeout affects only that child. `timeoutSeconds` can shorten or extend the default; zero (unlimited) is not supported. Its upper bound prevents Node.js timer overflow. Failed, interrupted, or incomplete answers are reported as such rather than presented as successful results. See the [full limits and result contract](docs/functional-spec.md) for details.
 
-**Long answers are preserved.** If a final answer exceeds 8 KiB, the returned text includes a truncation notice and a path to the complete answer in a private `pi-agentlet-result-*` directory outside the repository. Artifacts contain only final answers and remain until you delete them or the OS cleans temporary files. Save important results elsewhere and review them before sharing. Child transcripts are not persisted by pi-agentlet; third-party extensions may have their own logging.
+**Answers over 8 KiB.** pi-agentlet saves the full text in a private `pi-agentlet-result-*` directory outside the repository and includes its path in the truncated answer. If the file cannot be saved, the task fails and the answer is withheld. Files remain until you or the OS remove them. Save important results elsewhere. pi-agentlet does not persist child transcripts; third-party extensions may have their own logging.
 
 **This is not a sandbox.** Children share your filesystem and inherit environment credentials and project trust. The parent's CLI tool options (`--tools`, `--exclude-tools`, `--no-tools`, and `--no-builtin-tools`) are replayed, but pi-agentlet adds no tool restrictions and does not compare parent/child tool catalogs. Pi discovers and activates child tools normally; runtime-only tools or activations are not cloned. Read-only directions are instructions, not access controls. Delegation does not grant extra permissions. Every child is told not to use `subagents` or start other sessions to delegate; the extension does not technically disable the tool. The concurrency limit is not a global recursion barrier.
 
@@ -153,8 +153,6 @@ A timeout affects only that child. `timeoutSeconds` can shorten or extend the de
 **Resources are reloaded, not cloned from memory.** Extension startup side effects can repeat, including MCP connections on supported pi releases. The parent's `--no-mcp` option is inherited. Tool availability belongs to pi; a fresh child is not rejected because its MCP tools are still connecting or its catalog differs from the parent's. Extensions requiring a TUI or human confirmation may not work in children. Keep resource configuration unchanged during delegation. pi-agentlet does not automatically approve prompts, install missing resources, or silently switch models to make a task run. See [compatibility notes](docs/compatibility.md) if your setup is unsupported.
 
 ## Development
-
-Want to inspect or contribute to the implementation?
 
 - [Development guide](docs/development.md): local setup, tests, type checking, and offline/manual smoke checks.
 - [Architecture and decisions](docs/architecture.md): module responsibilities and why the design stays small.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { Manager, validateInput } from "../src/manager.ts";
+import { Manager } from "../src/manager.ts";
 import { runChild } from "../src/runner.ts";
 import { LIMITS } from "../src/limits.ts";
 import { fixture, task, eventually, wait } from "./helpers.ts";
@@ -14,7 +14,7 @@ function controlled() {
   const release = new Map<string, (outcome: RunOutcome) => void>();
   let active = 0, peak = 0;
   const runner: Runner = async (_invocation, task, signal, activity) => {
-    starts.push(task.title); active++; peak = Math.max(peak, active); activity("read private.ts");
+    starts.push(task.title); active++; peak = Math.max(peak, active); activity("read");
     try {
       return await new Promise<RunOutcome>(resolve => {
         const done = (outcome: RunOutcome) => { signal.removeEventListener("abort", abort); resolve(outcome); };
@@ -29,7 +29,7 @@ function controlled() {
 const tasks = (...titles: string[]) => ({ tasks: titles.map(title => ({ ...task, title })) });
 const success: RunOutcome = { state: "completed", answer: "Final answer" };
 
-test("all invalid arguments are rejected before any child starts", async () => {
+test("validation precedes startup and preserves titles at the Unicode limit", async () => {
   let starts = 0;
   const manager = new Manager({ runner: async () => { starts++; return success; } });
   for (const input of [null, [], {}, { tasks: [] }, { tasks: [task, { ...task, output: " " }] },
@@ -38,7 +38,9 @@ test("all invalid arguments are rejected before any child starts", async () => {
     await assert.rejects(manager.execute(input, fixture()));
   }
   assert.equal(starts, 0);
-  assert.equal(validateInput(tasks("😀".repeat(120))).length, 1);
+  const title = "a" + "😀".repeat(119);
+  const result = await manager.execute(tasks(title), fixture());
+  assert.ok(result.content[0]!.text.includes(title));
 });
 test("invalid task timeouts reject the entire call before startup", async () => {
   let starts = 0;
@@ -103,11 +105,11 @@ test("progress publishes only changed bounded metadata; final content never cont
   await eventually(() => updates.some(u => u.details.tasks[0]?.state === "running" && u.details.tasks[0].activity));
   assert.ok(updates.every(u => u.content.length === 0));
   assert.ok(updates.every(u => u.details.tasks.every(t => t.answer === undefined && t.diagnostic === undefined)));
-  assert.ok(updates.some(u => u.details.tasks[0]?.activity === "read private.ts"));
+  assert.ok(updates.some(u => u.details.tasks[0]?.activity === "read"));
   const count = updates.length; await wait(300); assert.equal(updates.length, count);
   control.release.get("a")!(success);
   const result = await work;
-  assert.doesNotMatch(result.content[0]!.text, /private.ts|read|PRIVATE/);
+  assert.doesNotMatch(result.content[0]!.text, /read|PRIVATE/);
   const settled = updates.length; await wait(300); assert.equal(updates.length, settled);
 });
 test("cancel before startup, during execution, and in another call's queue", async () => {

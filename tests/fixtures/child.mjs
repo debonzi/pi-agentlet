@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, writeSync } from "node:fs";
 
 const [mode = "success", delay = "0"] = process.argv.slice(2);
-const config = JSON.parse(readFileSync(3, "utf8"));
+JSON.parse(readFileSync(3, "utf8"));
 let prompt = "";
 for await (const data of process.stdin) prompt += data;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -23,7 +23,7 @@ else if (mode === "ignore" || mode === "tree") {
   process.on("SIGTERM", () => {});
   if (mode === "tree") {
     const child = spawn(process.execPath, ["-e", 'process.on("SIGTERM",()=>{});setInterval(()=>{},1000)'], { detached: true, stdio: "ignore" });
-    event({ type: "tool_execution_start", toolName: "descendant", args: { path: String(child.pid) } });
+    event({ type: "tool_execution_start", toolName: `descendant_${child.pid}` });
   }
   event({ type: "tool_execution_start", toolName: "ready", args: {} });
   setInterval(() => {}, 1000);
@@ -44,8 +44,7 @@ else if (mode === "ignore" || mode === "tree") {
     end(assistant("partial", "error"));
   } else if (mode === "tool-only") end(assistant("Comment, not final", "toolUse", [{ type: "toolCall", name: "read", arguments: {} }]));
   else {
-    const text = mode === "echo" ? prompt : mode === "config" ? JSON.stringify({ config, cwd: process.cwd(), agentDir: process.env.PI_CODING_AGENT_DIR })
-      : mode === "large" ? "😀".repeat(6000) : "Final café 😀";
+    const text = mode === "echo" ? prompt : "Final café 😀";
     const message = assistant(text, "stop", [{ type: "thinking", thinking: "FINAL_THINKING_PRIVATE" }, { type: "text", text: "Second text block" }]);
     if (mode === "chunked") {
       const bytes = Buffer.from(JSON.stringify({ type: "message_end", message }) + "\n" + JSON.stringify({ type: "agent_end", messages: [message] }) + "\n" + JSON.stringify({ type: "agent_settled", aborted: false }));

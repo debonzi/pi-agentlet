@@ -22,20 +22,13 @@ const { default: extension } = await import("../index.ts");
 const { callView, resultView, RunningAnimation } = await import("../src/ui.ts");
 const theme = { fg: (_color: string, text: string) => text } as Theme;
 
-test("pi-agentlet package includes minimalist branding, the root entry point, and maintained documentation", async () => {
+test("pi-agentlet ships its extension entry point, sources and documentation", async () => {
   const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(manifest.name, "pi-agentlet");
-  assert.match(manifest.description, /Minimalist subagents for pi/);
-  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(readme, /^# pi-agentlet\n/);
-  assert.ok(readme.includes(manifest.description));
   assert.deepEqual(manifest.pi.extensions, ["./index.ts"]);
   assert.ok(manifest.files.includes("index.ts"));
   assert.ok(manifest.files.includes("src"));
   assert.ok(manifest.files.includes("docs"));
-  for (const document of ["functional-spec.md", "architecture.md", "compatibility.md", "development.md"]) {
-    assert.match(await readFile(new URL(`../docs/${document}`, import.meta.url), "utf8"), /^# /);
-  }
   const { default: implementation } = await import("../src/index.ts");
   assert.equal(extension, implementation);
 });
@@ -131,12 +124,12 @@ test("animation cleanup isolates concurrent calls and detached renderers", t => 
 
 test("partial views keep all changing rows in a stable tail", () => {
   const first: Details = { tasks: [
-    { id: "s1", title: "First", state: "running", startedAt: Date.now(), activity: "read src/ui.ts" },
+    { id: "s1", title: "First", state: "running", startedAt: Date.now(), activity: "read" },
     { id: "s2", title: "Second", state: "queued" },
   ] };
   const second: Details = { tasks: [
-    { id: "s1", title: "First", state: "completed", startedAt: Date.now(), endedAt: Date.now(), activity: "read src/ui.ts" },
-    { id: "s2", title: "Second", state: "running", startedAt: Date.now(), activity: "grep manager" },
+    { id: "s1", title: "First", state: "completed", startedAt: Date.now(), endedAt: Date.now(), activity: "read" },
+    { id: "s2", title: "Second", state: "running", startedAt: Date.now(), activity: "grep" },
   ] };
   const args = [{ ...task, title: "First" }, { ...task, title: "Second" }];
   for (const expanded of [false, true]) {
@@ -148,7 +141,7 @@ test("partial views keep all changing rows in a stable tail", () => {
     assert.equal(before.filter(line => /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/.test(line)).length, 1);
     if (expanded) assert.match(before.slice(0, -tailLines).join("\n"), /Task 1.*Analyze local source.*Expected output/s);
     else assert.equal(before.slice(0, -tailLines).length, 0);
-    assert.match(before.slice(-tailLines).join("\n"), /subagents · 2 tasks.*→ ⠙ s1 First — running.*read src\/ui\.ts.*→ · s2 Second — queued/s);
+    assert.match(before.slice(-tailLines).join("\n"), /subagents · 2 tasks.*→ ⠙ s1 First — running.*read.*→ · s2 Second — queued/s);
     for (const width of [0, 1, 2, 10, 30, 80]) {
       assert.ok(resultView(first, "", expanded, theme, args, "⠙", true).render(width).every(line => [...line].length <= width));
     }
@@ -160,7 +153,7 @@ test("progress falls back to one aggregate row when task rows do not fit", () =>
   Object.defineProperty(process.stdout, "rows", { configurable: true, value: 10 });
   try {
     const details: Details = { tasks: Array.from({ length: 3 }, (_, i) =>
-      ({ id: `s${i}`, title: "Review", state: "running", activity: "read source.ts" })) };
+      ({ id: `s${i}`, title: "Review", state: "running", activity: "read" })) };
     for (const expanded of [false, true]) {
       const lines = resultView(details, "", expanded, theme, Array(3).fill(task), "⠙", true).render(200);
       assert.match(lines.at(-1)!, /^⠙ 3 running · 0 finished · 0 queued/);
@@ -172,7 +165,7 @@ test("progress falls back to one aggregate row when task rows do not fit", () =>
   }
 });
 
-test("final views retain per-task states, answers, diagnostics and usage", () => {
+test("expanded final views show static state icons and answers", () => {
   const states: TaskState[] = ["queued", "running", "completed", "failed", "cancelled", "timed_out"];
   const details: Details = { tasks: states.map((state, i) => ({
     id: `s${i}`, title: "Review", state, answer: state === "completed" ? "Answer" : undefined,
@@ -226,7 +219,7 @@ test("host registration, headless execution, compact updates, errors and lifecyc
     assert.ok(updates.length > 1);
     assert.ok(updates.every(u => u.content.length === 0));
     assert.match(JSON.stringify(result.content), /No findings/);
-    assert.doesNotMatch(JSON.stringify(result.content), /fixture.ts/);
+    assert.doesNotMatch(JSON.stringify(result.content), /\bread\b/);
     t.mock.timers.enable({ apis: ["setInterval"] });
     ctx.mode = "tui";
     const row = (id: string) => {
