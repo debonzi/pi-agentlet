@@ -14,7 +14,7 @@ const root = await mkdtemp(join(tmpdir(), "pi-agentlet-smoke-"));
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const fixture = name => join(repo, "tests/fixtures", name);
 try {
-  const cwd = join(root, "project"), config = join(root, "config"), skill = join(root, "skill");
+  const cwd = join(root, "project"), config = join(cwd, "@config"), skill = join(root, "skill");
   const pids = join(root, "mcp-pids"), piPids = join(root, "pi-pids");
   await mkdir(join(cwd, ".pi"), { recursive: true });
   await mkdir(config); await mkdir(skill); await mkdir(pids); await mkdir(piPids);
@@ -24,7 +24,13 @@ try {
   const hostRoot = dirname(cli).endsWith("/bundle") ? resolve(dirname(cli), "../..") : resolve(dirname(cli), "..");
   const { version } = JSON.parse(await readFile(join(hostRoot, "package.json"), "utf8"));
   assert.ok(supportsPiVersion(version), `Unsupported pi version: ${version}.`);
+  const [major, minor] = version.split(".").map(Number);
   const run = async (profile, { tools = false, mcp = false } = {}) => {
+    const agentDir = profile === "agent-dir";
+    if (agentDir) {
+      // Pi accepts a relative --agent-dir beginning with @, not an @file argument.
+      await writeFile(join(config, "AGENTS.md"), "AGENT_DIR_FIXTURE_CONTEXT\n");
+    }
     if (profile === "saved-denial") {
       // Only AGENTS.md remains: saved denial must win even without trust-gated resources.
       await rm(join(cwd, ".pi"), { recursive: true, force: true });
@@ -38,6 +44,7 @@ try {
     } : {} }));
     const modelSelection = profile === "model-selection" || profile === "provider-slash";
     const args = [resolve(cli), "--offline", "--mode", "json", "--print", "--no-session",
+      ...(agentDir ? ["--agent-dir", "@config", "--agent-dir=fixture-extension-value"] : []),
       ...(profile === "saved-denial" ? [] : ["--approve"]),
       "--no-extensions", "-e", fixture("offline-provider.ts"), "-e", repo,
       "--no-skills", "--skill", skill, "--exclude-tools", "write,edit,bash",
@@ -50,7 +57,8 @@ try {
     if (profile === "tool-deltas") args.push("--tools", "+tool_search,-read,-write,-edit,-bash");
     if (profile === "virtual") args.push("-e", fixture("offline-virtual.ts"));
     const child = spawn(process.execPath, args, {
-      cwd, env: { PATH: process.env.PATH, HOME: root, PI_CODING_AGENT_DIR: config, PI_OFFLINE: "1", PI_TELEMETRY: "0",
+      cwd, env: { PATH: process.env.PATH, HOME: root, PI_CODING_AGENT_DIR: agentDir ? join(root, "unused-config") : config,
+        PI_OFFLINE: "1", PI_TELEMETRY: "0",
         PI_AGENTLET_SMOKE_MCP_PIDS: pids, PI_AGENTLET_SMOKE_PI_PIDS: piPids }, stdio: ["pipe", "pipe", "pipe"], shell: false,
     });
     let stdout = "", stderr = "", cancelled = false;
@@ -142,4 +150,6 @@ try {
   await run("length");
   await run("settled-abort");
   await run("saved-denial");
+  // This host option was introduced in 1.7.0; the original profiles run on every supported host.
+  if (major > 1 || minor >= 7) await run("agent-dir");
 } finally { await rm(root, { recursive: true, force: true }); }

@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { createAssistantMessageEventStream, getCurrentTools, type AssistantMessage } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, getCurrentSystemPrompt, getCurrentTools, type AssistantMessage } from "@earendil-works/pi-ai";
 
 /** Deterministic, in-process provider for opt-in real-pi integration. Never uses the network. */
 export default function offlineProvider(pi: ExtensionAPI): void {
@@ -9,6 +9,8 @@ export default function offlineProvider(pi: ExtensionAPI): void {
     writeFileSync(join(process.env.PI_AGENTLET_SMOKE_PI_PIDS, String(process.pid)), "", { mode: 0o600 });
   }
   pi.registerFlag("agentlet-smoke-profile", { type: "string", default: "basic", description: "Deterministic offline integration profile" });
+  // The host consumes only the separated --agent-dir form before parsing extension flags.
+  pi.registerFlag("agent-dir", { type: "string", description: "Offline fixture for the equals-form extension flag" });
   pi.registerCommand("agentlet-smoke-custom", {
     description: "Start an offline run from a custom message",
     async handler(_args, ctx) {
@@ -50,6 +52,12 @@ export default function offlineProvider(pi: ExtensionAPI): void {
         throw new Error("Explicit physical model or effective thinking level was lost.");
       }
       if (profile === "saved-denial" && trusted !== false) throw new Error("Saved project trust denial was lost.");
+      if (profile === "agent-dir") {
+        if (!getCurrentSystemPrompt(context.messages)?.includes("AGENT_DIR_FIXTURE_CONTEXT")) {
+          throw new Error("Context from the explicit agent directory was lost.");
+        }
+        if (pi.getFlag("agent-dir") !== "fixture-extension-value") throw new Error("The equals-form extension flag was lost.");
+      }
       const users = context.messages.filter(message => message.role === "user");
       const delegated = JSON.stringify(users).includes("You are carrying out a delegated task");
       const result = context.messages.findLast(message => message.role === "toolResult" && message.toolName === "subagents");

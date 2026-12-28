@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Args, BuildSystemPromptOptions, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { buildInvocation, digest, executable, expectation, mismatch, supportsPiVersion } from "../src/resources.ts";
+import { buildInvocation, digest, executable, expectation, mismatch, parentCliArgs, supportsPiVersion } from "../src/resources.ts";
 
 const SUPPORTED_VERSION = "1.5.0";
 
@@ -22,8 +22,35 @@ function host() {
   return { pi, ctx, options };
 }
 function parsed(overrides: Partial<Args> = {}): Args {
-  return { messages: ["PRIVATE PARENT PROMPT"], fileArgs: ["parent.txt"], unknownFlags: new Map(), diagnostics: [], ...overrides };
+  const defaults = { messages: ["PRIVATE PARENT PROMPT"], fileArgs: ["parent.txt"], unknownFlags: new Map(), diagnostics: [], resumeFlags: [] };
+  return { ...defaults, ...overrides };
 }
+
+test("parent CLI parsing consumes pi's bootstrap agent directory without altering other options or positionals", () => {
+  const args = ["--agent-dir", "./profile", "-e", "local.ts", "--agent-dir", "@other", "--exclude-tools", "bash",
+    "--extra", "value", "--", "--agent-dir", "prompt"];
+  const rest = ["-e", "local.ts", "--exclude-tools", "bash", "--extra", "value", "--", "--agent-dir", "prompt"];
+  for (const version of ["1.7.0", "1.12.0+test", "2.0.0"]) {
+    assert.deepEqual(parentCliArgs(args, version), rest);
+  }
+  assert.deepEqual(parentCliArgs(args, "1.6.1"), args); // It may be an extension flag on older hosts.
+  assert.deepEqual(parentCliArgs(["--agent-dir=extension-value"], "1.12.0"), ["--agent-dir=extension-value"]);
+  assert.throws(() => parentCliArgs(["--agent-dir"], "1.12.0"), /requires a directory/);
+});
+
+test("CLI reconstruction keeps the legacy agent-dir extension flag distinct from pi's config selection", () => {
+  const { pi, ctx, options } = host();
+  for (const version of ["1.6.0", "1.12.0"]) {
+    const invocation = buildInvocation({
+      parsed: parsed({ unknownFlags: new Map([["agent-dir", "extension-value"]]) }),
+      expected: expectation(pi, ctx, options, version), agentDir: "/effective-config", startupCwd: "/launch",
+      exec: { command: "/pi", prefix: [] }, env: { PI_CODING_AGENT_DIR: "/ignored" },
+    });
+    assert.equal(invocation.env.PI_CODING_AGENT_DIR, "/effective-config");
+    assert.ok(invocation.args.includes("--agent-dir=extension-value"));
+    assert.ok(!invocation.args.includes("--agent-dir"));
+  }
+});
 
 test("CLI reconstruction preserves effective model/thinking/trust, cwd, resources, exclusions and environment", () => {
   const { pi, ctx, options } = host();

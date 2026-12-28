@@ -4,7 +4,7 @@ This document records host-specific evidence and limitations for the [functional
 
 The minimum is stable `@earendil-works/pi-coding-agent` **1.5.0**, with build metadata accepted and prereleases rejected, on Node **24 or newer** and Linux. There is no upper version gate. A newer stable release can run without having been tested, and all existing runtime checks still apply, including exact parent/child version matching.
 
-**Latest integration-tested pi release: 1.6.0.** Exact releases 1.5.2 and 1.6.0 were reviewed and passed offline headless and isolated regular/fullscreen PTY checks on both shipped CLI layouts. Release notes for 1.5.0 and 1.5.1 were reviewed, but those hosts were unavailable for integration testing. The latest tested release is not a guarantee for every earlier or later release. The reviews below record the policy in effect at the time; their former upper bounds no longer apply. Local installation paths are evidence, not production defaults.
+**Latest integration-tested pi release: 1.12.0.** Exact releases 1.10.0 and 1.12.0 passed offline headless and isolated regular/fullscreen PTY checks on both shipped CLI layouts. The 1.5.2 and 1.6.0 results below are historical; those hosts were unavailable for revalidation. The latest tested release is not a guarantee for every earlier or later release. Historical reviews record the policy in effect at the time; their former upper bounds no longer apply. Local installation paths are evidence, not production defaults.
 
 ## Public APIs used
 
@@ -14,6 +14,51 @@ The minimum is stable `@earendil-works/pi-coding-agent` **1.5.0**, with build me
 - `onUpdate`, `renderCall`, `renderResult`, theme colors, and TUI width helpers implement the tool-local UI. `ToolRenderContext.toolCallId` associates a row with its live execution; `invalidate()` rebuilds the row and requests rendering for UI-only animation. `usage` on the final tool result is supported.
 - The tested `pi-tui` Loader uses ten Braille frames (`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`) at 80 ms. Tool renderers do not receive its required TUI instance, so the extension matches these defaults using a call-owned clock and public row invalidation rather than importing host internals. Custom global working-indicator overrides are not mirrored. The host does not dispose tool slot components on replacement; execution/lifecycle hooks own animation cleanup. In regular-screen mode, the tested pi versions clear the screen and scrollback when the first changed line is above the tracked viewport. Keeping all live progress in a height-bounded final tail avoids that path when an expanded active block exceeds terminal height. The tail budget uses `process.stdout.rows` because `ToolRenderContext` does not expose available rows or row visibility; the extension cannot guarantee visibility if unrelated later UI pushes the entire block off-screen.
 - `session_shutdown` covers quit, reload, new/resume, and fork/clone teardown on 1.5.2. `session_start` recreates instance state. Public `agent_settled.aborted` is required to distinguish normal final completion from cancellation after an otherwise valid assistant answer.
+
+## 1.12.0 review (2026-12-28 UTC)
+
+**Verdict: compatible after fixes, within the tested Linux/Node offline CLI boundaries.** Active parent PID 29015 runs `/home/debonzi/.nvm/versions/node/v24.16.0/bin/node` with process title `pi`. Its inherited `PI_MANAGED_INSTALL_ROOT`, the managed launcher `/home/debonzi/.local/bin/pi` → `/home/debonzi/.pi/agent/bin/pi`, and the selector `current-version = 1.12.0` written before parent startup identify the installed release. The selected `node_modules/.bin/pi` symlink and `bin.pi` both point to `dist/bundle/cli.js` under the exact package path below. The original working tree was clean. No PATH substitution, installation, or live reload was used.
+
+`gh-axi release list -R earendil-works/pi --limit 30`, the [official v1.12.0 release](https://github.com/earendil-works/pi/releases/tag/v1.12.0), and the installed changelog identify the stable sequence after 1.6.0: 1.6.1, 1.7.0, 1.8.0, 1.9.0, 1.9.1, 1.10.0, 1.11.0, 1.12.0 (the latest published stable at review). The shipped extension/lifecycle, CLI and CLI integration, JSON, SDK, packages, configuration/settings/environment, providers and custom providers, models and model configuration, virtual models, codemode, MCP, trust, TUI, and session guides were reviewed with public declarations and SDK/extension examples. Implementation comparisons used installed 1.10.0 and the tagged [1.6.0 CLI parser](https://github.com/earendil-works/pi/blob/v1.6.0/packages/coding-agent/src/cli/args.ts) for the earlier CLI baseline.
+
+| Upstream change | Repository impact and evidence |
+|---|---|
+| 1.7.0 adds `--agent-dir`, [consumed before `parseArgs()`](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/cli/agent-dir-arg.ts), and adds `Args.resumeFlags` for terminal resume. It removes install telemetry. | `src/index.ts` and `src/resources.ts` remove the consumed option before parsing and pass the effective `getAgentDir()` via `PI_CODING_AGENT_DIR`. Otherwise a relative path such as `@config` is treated as a file and the bare flag consumes the next child option. Older hosts keep their extension flag behavior; `--agent-dir=value` is preserved when used as a string extension flag. The `Args` mock now includes `resumeFlags`, which is never replayed. Isolated smoke still uses `--offline` and `PI_OFFLINE=1`, not the obsolete telemetry controls, to prevent automatic network activity. |
+| 1.8.0 adds `appendUsage()`; the host emits its records as `entry_appended` with `entry.type = "usage"`. | `protocol.ts` already counts those records and finalized message usage once; no duplicate parent `appendUsage()` call added. JSON transformation and print-mode implementation match 1.10.0, including final settlement and shutdown. Existing synthetic billed-cost, nested usage, length and settlement-abort smoke passed; live extension-originated `appendUsage()` was source-reviewed, not separately exercised. |
+| 1.8.0 adds stateless MCP; 1.9.x changes codemode discovery and stdio cleanup; 1.10.0 moves codemode readiness from `reachesTools` to pending namespaces. | No catalog inspection or readiness barrier in `resources.ts` or `verify-child.ts`. Delayed local stdio MCP, `--no-mcp`, differing child tools, additive tool policy, nested usage and shutdown/cleanup passed. The stateless revision and HTTP MCP were not exercised. |
+| 1.9.1–1.11.0 update model prompt metadata, provider defaults, and catalog/credential lifecycle; 1.11.0 adds typed decision/image entries and `ToolDefinition.directCallError`. | Existing schema, progress, physical model/thinking pins and non-tool verification remain applicable. Collision, literal-ID, provider-slash, forced prompt, virtual rejection and saved/temporary trust profiles passed. No provider-routing or tool-loadout feature was added. |
+| 1.10.0–1.11.0 optimize regular/fullscreen rendering and revise model-runtime teardown; 1.12.0 updates semver and bash timeout reporting. | `ToolRenderContext.invalidate()` and the default Loader frames/80 ms interval remain usable. No UI, runner, or process-tree change. Both layouts passed regular/fullscreen expansion, aggregate resize, Escape, settlement, reload/new/quit, and descendant cleanup in an isolated PTY. No version bound added. |
+
+Before the fix, the 17 existing bundled headless profiles and the four bundled PTY checks passed, but typecheck failed on missing `Args.resumeFlags`. The added `agent-dir` profile reproduced three child resource-verification failures on 1.12.0 before the adapter change. After the fix it requires all three children to complete, config-only context to reach the parent and children despite a different environment default, the equals-form extension flag to survive, and no surviving fixtures. The 17 original profiles and their assertions remain in place on every supported version. The new profile runs on hosts that shipped the new option (1.7.0 onward); this does not change admission policy.
+
+### Validation and commands
+
+Existing toolchains: Node 24.16.0, npm 12.0.1, TypeScript 5.9.3, host-resolved Node types (22.19.19 on the target), and Python 3.13.0. The following commands were run with these exact installations:
+
+```sh
+export PI_AGENTLET_TYPESCRIPT=/home/debonzi/devel/repos/opcode/site/node_modules/typescript/lib/typescript.js
+export PI_AGENTLET_HOST=/home/debonzi/.pi/agent/install/releases/1.12.0/node_modules/@earendil-works/pi-coding-agent
+npm test
+npm run typecheck
+npm run check
+# Both layouts on 1.12.0; repeated along with typecheck on 1.10.0:
+for layout in dist/bundle/cli.js dist/cli.js; do
+  PI_AGENTLET_CLI="$PI_AGENTLET_HOST/$layout" node scripts/smoke.mjs
+  PI_AGENTLET_CLI="$PI_AGENTLET_HOST/$layout" python3 scripts/smoke-pty.py
+done
+# Comparison host package:
+# PI_AGENTLET_HOST=/home/debonzi/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent
+```
+
+| Validation | Result |
+|---|---|
+| `npm test`, repeated by `npm run check` | 88 passed, none skipped. |
+| `npm run typecheck` (1.12.0 and 1.10.0); `npm run check` (1.12.0) | Passed. |
+| Headless smoke, 1.12.0 and 1.10.0 × both CLI layouts | 18 profiles passed per combination (72 runs). |
+| Offline PTY, 1.12.0 and 1.10.0 × both CLI layouts × regular/fullscreen × basic/cancel | All 16 combinations passed. |
+| Previously tested 1.5.2 and 1.6.0; other intervening releases | Not present in the local toolchain; not revalidated or separately tested here. |
+
+The checks used temporary HOME/config/project paths, deterministic providers, and local stdio MCP, without normal user resources or paid providers. They do not certify actual Codex or other provider transports, OAuth persistence, cached package refresh, HTTP/stateless MCP, resume/fork, real-terminal scrollback or mouse behavior, native binaries, Bun, or other OSes. Minimum stable 1.5.0, prerelease rejection, no upper bound, and `"*"` peers are unchanged.
 
 ## Upper version gate removal
 

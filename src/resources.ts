@@ -18,12 +18,32 @@ function compareVersions(left: VersionTuple, right: VersionTuple): number {
   return 0;
 }
 
-export function supportsPiVersion(version: string): boolean {
+function stableVersion(version: string): VersionTuple | undefined {
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(version);
-  if (!match) return false;
+  if (!match) return undefined;
   const parsed: VersionTuple = [Number(match[1]), Number(match[2]), Number(match[3])];
-  if (!parsed.every(Number.isSafeInteger)) return false;
-  return compareVersions(parsed, MINIMUM_PI_VERSION) >= 0;
+  return parsed.every(Number.isSafeInteger) ? parsed : undefined;
+}
+
+export function supportsPiVersion(version: string): boolean {
+  const parsed = stableVersion(version);
+  return parsed !== undefined && compareVersions(parsed, MINIMUM_PI_VERSION) >= 0;
+}
+
+export function parentCliArgs(args: string[], version: string): string[] {
+  const parsed = stableVersion(version);
+  // Since 1.7.0, pi removes --agent-dir before parseArgs and applies it to getAgentDir().
+  // Inherit that effective directory via the environment, not the raw startup path.
+  if (!parsed || compareVersions(parsed, [1, 7, 0]) < 0) return args;
+  const rest: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--") return rest.concat(args.slice(i));
+    if (arg === "--agent-dir") {
+      if (!args[++i]) throw new Error("Parent --agent-dir requires a directory.");
+    } else rest.push(arg);
+  }
+  return rest;
 }
 
 export function digest(value: unknown): string {
@@ -120,6 +140,11 @@ export function buildInvocation(input: {
   if (p.systemPrompt !== undefined) args.push("--system-prompt", promptInput(p.systemPrompt));
   for (const text of p.appendSystemPrompt ?? []) args.push("--append-system-prompt", promptInput(text));
   for (const [name, value] of p.unknownFlags) {
+    // The equals form can still be an extension flag; do not turn it into pi's bootstrap option.
+    if (name === "agent-dir" && typeof value === "string") {
+      args.push(`--agent-dir=${value}`);
+      continue;
+    }
     args.push(`--${name}`);
     if (typeof value === "string") args.push(value);
     else if (!value) throw new Error("Cannot reconstruct a false-valued extension CLI flag.");

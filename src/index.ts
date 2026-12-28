@@ -4,7 +4,7 @@ import { Type } from "typebox";
 import { LIMITS } from "./limits.ts";
 import { Manager, validateInput } from "./manager.ts";
 import { GUIDELINES } from "./prompt.ts";
-import { buildInvocation, executable, expectation } from "./resources.ts";
+import { buildInvocation, executable, expectation, parentCliArgs } from "./resources.ts";
 import { callView, resultView, RunningAnimation } from "./ui.ts";
 import type { Details } from "./types.ts";
 
@@ -41,7 +41,7 @@ export default function subagents(pi: ExtensionAPI): void {
       if (!promptOptions) throw new Error("subagents cannot verify the parent resource configuration before before_agent_start.");
       const expected = expectation(pi, ctx, promptOptions, VERSION);
       const invocation = buildInvocation({
-        parsed: parseArgs(process.argv.slice(2)), expected, agentDir: getAgentDir(), startupCwd,
+        parsed: parseArgs(parentCliArgs(process.argv.slice(2), VERSION)), expected, agentDir: getAgentDir(), startupCwd,
         exec: executable(process.execPath, process.argv[1]), env: process.env,
       });
       const animation = ctx.mode === "tui" ? new RunningAnimation(signal) : undefined;

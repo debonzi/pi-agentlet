@@ -28,7 +28,7 @@ It is a good fit for independent code reviews, test-coverage checks, and focused
 - **Node.js 24+** and **Linux**.
 - A working pi model/provider configuration.
 
-**Latest integration-tested pi release: 1.6.0.** Exact releases 1.5.2 and 1.6.0 passed offline headless and isolated regular/fullscreen PTY checks on both shipped CLI layouts. Newer stable releases can run without a version ceiling, but compatibility with untested releases is not guaranteed. Build metadata is accepted; prereleases are not. Select a physical model; virtual models and their routing state are not supported. Native binary installations are not integration-tested. See [compatibility notes](docs/compatibility.md) for evidence and limitations.
+**Latest integration-tested pi release: 1.12.0.** Exact releases 1.10.0 and 1.12.0 passed offline headless and isolated regular/fullscreen PTY checks on both shipped CLI layouts. Earlier checks on 1.5.2 and 1.6.0 were not rerun. Newer stable releases can run without a version ceiling, but compatibility with untested releases is not guaranteed. Build metadata is accepted; prereleases are not. Select a physical model; virtual models and their routing state are not supported. Native binary installations are not integration-tested. See [compatibility notes](docs/compatibility.md) for evidence and limitations.
 
 ### From GitHub
 
